@@ -113,15 +113,23 @@ def clean_ligatures(text) -> str:
 
 # -- the bullet glyphs that are also ordinary symbols inside a line: "w * h", "10 N·m", "3 ∙ 4" --
 _SYMBOL_BULLETS = ("*", "\u00b7", "\u2219")
-# -- "*very*" or "**very**": a "*" that starts a line opens emphasis here, not an item --
-_EMPHASIS = r"\*{1,3}[^\s*](?:[^*]*[^\s*])?\*(?!\w)"
+_ANY_SYMBOL_BULLET = f"[{''.join(_SYMBOL_BULLETS)}]"
+# -- every other unambiguous bullet, which starts an item anywhere in a line --
+_INLINE_ITEM_START = f"(?!{_ANY_SYMBOL_BULLET})(?:{UNAMBIGUOUS_BULLETS_PATTERN})"
+# -- what starts an item only at the start of a line; no space has to follow a symbol --
+_LINE_ITEM_START = f"(?:{_ANY_SYMBOL_BULLET}|{QUALIFIED_AMBIGUOUS_BULLET})"
+# -- "*very*", "**very**" or "*very\nmuch*": a "*" that starts a line opens emphasis here, not an
+#    item. Emphasis never reaches into the next item, so the "*" of "*item\n▪ note*" is a bullet --
+_EMPHASIS = (
+    rf"\*{{1,3}}(?!\s)"
+    rf"(?:(?!{_INLINE_ITEM_START}|\n{NON_NEWLINE_WHITESPACE}{_LINE_ITEM_START})[^*])+"
+    rf"(?<!\s)\*(?!\w)"
+)
 # -- like `BULLET_SPLIT_RE_0W`, but a symbol starts an item only at the start of a line, so that
-#    "▪ torque 10 N·m" stays whole; as with other bullets, no space has to follow it --
+#    "▪ torque 10 N·m" stays whole --
 _SQUARE_LED_SPLIT_RE_0W = re.compile(
-    rf"(?:(?![{''.join(_SYMBOL_BULLETS)}])(?={UNAMBIGUOUS_BULLETS_PATTERN})"
-    rf"(?<!{UNAMBIGUOUS_BULLETS_PATTERN}))"
-    rf"|(?:(?:(?<=\n)|\A){NON_NEWLINE_WHITESPACE}"
-    rf"(?=(?!{_EMPHASIS})[{''.join(_SYMBOL_BULLETS)}]|{QUALIFIED_AMBIGUOUS_BULLET}))"
+    rf"(?:(?={_INLINE_ITEM_START})(?<!{UNAMBIGUOUS_BULLETS_PATTERN}))"
+    rf"|(?:(?:(?<=\n)|\A){NON_NEWLINE_WHITESPACE}(?!{_EMPHASIS})(?={_LINE_ITEM_START}))"
 )
 
 
@@ -235,7 +243,7 @@ def _split_off_bullet_lists(paragraph: str) -> list[str]:
 #    after a bullet glyph that isn't one of the symbols above --
 _LINE_OR_ITEM_START_RE = re.compile(
     r"[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]"
-    rf"|(?![{''.join(_SYMBOL_BULLETS)}])(?:{UNAMBIGUOUS_BULLETS_PATTERN})"
+    rf"|{_INLINE_ITEM_START}"
 )
 # -- "▪" counts as text here, so the "*" after it in "▪ *important* item" is inside the line --
 _NON_BULLET_CHAR_RE = re.compile(rf"\u25aa|(?!{BULLETS_PATTERN})\S")

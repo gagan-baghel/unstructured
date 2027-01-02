@@ -696,6 +696,31 @@ def test_partition_text_keeps_emphasis_that_starts_a_line_in_a_small_square_item
     ]
 
 
+@pytest.mark.parametrize("ending", ["", "\n\nEnd"])
+@pytest.mark.parametrize(
+    "bullet", ["\u25aa ", "  \u25aa ", "- ", "\u2013 ", "\u2022 ", "\u00b7", "* "]
+)
+@pytest.mark.parametrize(
+    "items",
+    [
+        ("a", "item", "c*"),
+        ("a", "item", "see note*"),
+        ("a", "item", "an *important* one"),
+        ("two bottles of fresh whole milk", "one large loaf of rye bread", "a dozen brown eggs*"),
+    ],
+)
+def test_partition_text_does_not_read_emphasis_across_items_after_a_small_square_item(
+    items: tuple[str, str, str], bullet: str, ending: str
+):
+    first, second, third = items
+    text = f"\u25aa {first}\n*{second}\n{bullet}{third}{ending}"
+
+    assert partition_text(text=text) == [
+        *(ListItem(item) for item in items),
+        *([Title("End")] if ending else []),
+    ]
+
+
 def test_partition_text_keeps_symbols_inside_long_small_square_items():
     text = (
         "\u25aa a torque of 10 N\u00b7m for each bolt\n"
